@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sellos LOAMÉ · Mostrador</title>
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#3B2C22">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -92,6 +93,8 @@ footer{color:var(--muted);font-size:12px;text-align:center}
   </header>
 
   <div class="notice" id="aviso">Los registros se guardan en este dispositivo. Usa siempre el mismo celular o tableta en mostrador y descarga el respaldo cada semana.</div>
+
+  <div class="notice err actions" id="avisoResp" style="align-items:center;justify-content:space-between" hidden><span id="avisoRespTxt"></span><button type="button" id="avisoRespBtn">Descargar respaldo</button></div>
 
   <section class="stats" aria-label="Resumen">
     <div class="stat"><small>Clientes</small><b id="sClientes">0</b></div>
@@ -259,6 +262,7 @@ function pintar(c){
 }
 
 function mostrar(tel){
+  cancelaQuitar();
   aviso($('feedback'),'');aviso($('cFeedback'),'');
   const c=clientes.find(x=>x.tel===tel);
   if(c){actual=tel;pintar(c);return}
@@ -267,6 +271,7 @@ function mostrar(tel){
 }
 
 function guardar(c,msgOk,el){
+  c={...c,mod:Date.now()};
   const prev=clientes.slice();const i=clientes.findIndex(x=>x.tel===c.tel);if(i>=0)clientes[i]=c;else clientes.push(c);
   if(!guardarTodo()){clientes=prev;aviso(el,'Este navegador no permite guardar datos (por ejemplo, en modo incógnito). Ábrelo en una ventana normal.','err');return false}
   actual=c.tel;render();aviso(el,msgOk,'ok');return true;
@@ -288,10 +293,11 @@ $('btnSello').onclick=()=>{const c0=clientes.find(x=>x.tel===actual);if(!c0)retu
   guardar(c,c.sellos>=META?'Sello agregado. ¡Completó su tarjeta! Envíale el mensaje.':'Sello agregado. Envíale su tarjeta por WhatsApp.',$('cFeedback'))};
 $('btnCanje').onclick=()=>{const c0=clientes.find(x=>x.tel===actual);if(!c0)return;
   guardar({...c0,sellos:0,canjes:(c0.canjes||0)+1,ultimoCanje:L.hoy()},'Premio canjeado. La tarjeta empieza una nueva ronda.',$('cFeedback'))};
-let confirmQuitar=false;
+let confirmQuitar=false,tQuitar=0;
+function cancelaQuitar(){confirmQuitar=false;clearTimeout(tQuitar);$('btnQuitar').textContent='Corregir: quitar un sello'}
 $('btnQuitar').onclick=()=>{const c0=clientes.find(x=>x.tel===actual);if(!c0||!(c0.sellos>0))return;
-  if(!confirmQuitar){confirmQuitar=true;$('btnQuitar').textContent='Toca otra vez para confirmar';setTimeout(()=>{confirmQuitar=false;$('btnQuitar').textContent='Corregir: quitar un sello'},4000);return}
-  confirmQuitar=false;$('btnQuitar').textContent='Corregir: quitar un sello';
+  if(!confirmQuitar){confirmQuitar=true;$('btnQuitar').textContent='Toca otra vez para confirmar';clearTimeout(tQuitar);tQuitar=setTimeout(cancelaQuitar,4000);return}
+  cancelaQuitar();
   const v=(c0.visitas||[]).slice();const quitoHoy=c0.ultimaVisita===L.hoy();if(quitoHoy)v.pop();
   guardar({...c0,sellos:c0.sellos-1,totalVisitas:Math.max(0,(c0.totalVisitas||1)-(quitoHoy?1:0)),visitas:v,ultimaVisita:quitoHoy?(v[v.length-1]||''):c0.ultimaVisita},'Se quitó un sello.',$('cFeedback'))};
 $('wCopy').onclick=async()=>{const t=$('wText').textContent;
@@ -304,18 +310,31 @@ $('difCopy').onclick=async()=>{const t=clientes.map(c=>'+'+L.lada+c.tel).join('\
   catch(e){aviso($('difFb'),t,'')}};
 
 function bajar(nombre,contenido,tipo){const b=new Blob([contenido],{type:tipo});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombre;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
-$('respBajar').onclick=()=>{bajar('respaldo-sellos-loame-'+L.hoy()+'.json',JSON.stringify({app:'loame-sellos',version:1,fecha:new Date().toISOString(),clientes},null,1),'application/json');aviso($('respFb'),'Respaldo descargado. Guárdalo en tu correo o Drive.','ok')};
+$('respBajar').onclick=()=>{bajar('respaldo-sellos-loame-'+L.hoy()+'.json',JSON.stringify({app:'loame-sellos',version:1,fecha:new Date().toISOString(),clientes},null,1),'application/json');try{localStorage.setItem(LK+'_respaldo',L.hoy())}catch(e){}avisoRespaldo();aviso($('respFb'),'Respaldo descargado. Guárdalo en tu correo o Drive.','ok')};
 $('csvBajar').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const filas=[['Teléfono','Nombre','Llegó por','Sellos','Visitas','Premios canjeados','Última visita','Registro']].concat(clientes.map(c=>[c.tel,c.nombre,c.origen,c.sellos,c.totalVisitas,c.canjes,c.ultimaVisita,c.creado]));
   bajar('clientes-loame-'+L.hoy()+'.csv','﻿'+filas.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');aviso($('respFb'),'Archivo para Excel descargado.','ok')};
 $('respArchivo').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{let v;try{v=JSON.parse(r.result)}catch(err){aviso($('respFb'),'El archivo no es un respaldo válido.','err');return}
     if(!v||!Array.isArray(v.clientes)){aviso($('respFb'),'El archivo no es un respaldo válido.','err');return}
-    const m={};clientes.forEach(c=>m[c.tel]=c);v.clientes.forEach(c=>{if(c&&c.tel){const a=m[c.tel];if(!a||(c.ultimaVisita||'')>=(a.ultimaVisita||''))m[c.tel]=c}});
+    const m={};clientes.forEach(c=>m[c.tel]=c);const vista=c=>({u:c.mod,f:c.ultimaVisita,c:c.canjes,s:c.sellos});let n=0;
+    v.clientes.forEach(c=>{if(!c||!/^\d{10}$/.test(c.tel))return;n++;const a=m[c.tel];if(!a||!L.masReciente(vista(a),vista(c)))m[c.tel]=c});
     const prev=clientes;clientes=Object.values(m);
     if(!guardarTodo()){clientes=prev;aviso($('respFb'),'Este navegador no permite guardar datos.','err');return}
-    render();aviso($('respFb'),'Respaldo restaurado: '+v.clientes.length+' clientes.','ok')};
+    render();aviso($('respFb'),'Respaldo restaurado: '+n+' clientes. Se conservó el registro más reciente de cada uno.','ok')};
   r.readAsText(f);e.target.value=''};
+
+// Recuerda el respaldo semanal: los registros solo existen en este dispositivo.
+function avisoRespaldo(){
+  let u='';try{u=localStorage.getItem(LK+'_respaldo')||''}catch(e){}
+  const desde=u||clientes.map(c=>c.creado||'').filter(Boolean).sort()[0]||L.hoy();
+  const dias=Math.round((Date.parse(L.hoy())-Date.parse(desde))/864e5);
+  $('avisoResp').hidden=!clientes.length||!(dias>=7);
+  $('avisoRespTxt').textContent=u?'Han pasado '+dias+' días desde el último respaldo.':'Aún no has descargado un respaldo en este dispositivo.';
+}
+$('avisoRespBtn').onclick=()=>$('respBajar').click();
+// Si la app está abierta en dos pestañas, ambas usan los mismos registros.
+window.addEventListener('storage',e=>{if(e.key===LK){clientes=leer();render()}});
 
 function pintaQR(){const box=$('qr');box.textContent='';const url='https://wa.me/'+L.lada+L.whatsapp+'?text='+encodeURIComponent('Hola LOAMÉ, quiero mi tarjeta de sellos');
   if(typeof QRCode==='undefined'){box.hidden=true;$('qrHint').textContent='Sin conexión no se puede dibujar el QR. Enlace: '+url;return}
@@ -331,7 +350,8 @@ function pintaQR(){const box=$('qr');box.textContent='';const url='https://wa.me
     'Después de cada sello, envía la tarjeta al cliente por WhatsApp.',
     'Si te equivocas, usa “Corregir: quitar un sello”.'
   ].forEach(t=>{const li=document.createElement('li');li.textContent=t;$('reglas').append(li)});
-  clientes=leer();render();
+  clientes=leer();render();avisoRespaldo();
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   if(document.readyState==='complete')pintaQR();else window.addEventListener('load',pintaQR);
   if(!urlTarjeta())aviso($('aviso'),'Los registros se guardan en este dispositivo. Para enviar a cada cliente el enlace de su tarjeta, publica la carpeta en internet (ver LEEME) o llena “urlTarjeta” en config.js.','');
   let evt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();evt=e;$('btnInstalar').hidden=false});

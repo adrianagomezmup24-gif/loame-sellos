@@ -8,6 +8,7 @@ App de lealtad de código abierto (licencia MIT). Funciona en cualquier celular,
 |---|---|
 | `index.html` | App de mostrador para el equipo: registrar clientes, dar sellos, canjear premios, enviar la tarjeta por WhatsApp, respaldos y reporte para Excel. |
 | `tarjeta.html` | Tarjeta digital del cliente con los colores de LOAMÉ. Se actualiza con cada enlace que le envías y se puede agregar a la pantalla de inicio de su celular. |
+| `menu.html` | Menú digital del café, con enlace a WhatsApp y promoción de la tarjeta de sellos. |
 | `config.js` | Datos del negocio: WhatsApp, número de sellos, premio, próximo evento. **Es el único archivo que necesitas editar.** |
 | `sw.js`, `manifest*.webmanifest`, `icons/` | Permiten instalar la app y abrirla sin internet. |
 
@@ -58,15 +59,16 @@ Edita `config.js` (en GitHub: abre el archivo y toca el lápiz):
 - `meta`: sellos para el premio.
 - `premio`: texto del premio.
 - `proximoEvento`: el evento que ven los clientes en su tarjeta. Cámbialo cada vez que haya uno nuevo.
+- `proximoEventoFecha`: el día del evento (AAAA-MM-DD). Al día siguiente deja de mostrarse solo.
 - `clave`: si la cambias, las tarjetas enviadas antes dejan de ser válidas.
 
-Después de cambiar archivos, sube el número en `VERSION` dentro de `sw.js` (por ejemplo `loame-sellos-v2`) para que los celulares descarguen la versión nueva.
+Después de cambiar archivos, sube el número en `VERSION` dentro de `sw.js` (por ejemplo de `loame-sellos-v3` a `loame-sellos-v4`) para que los celulares descarguen la versión nueva.
 
 ## Límites a conocer
 
 - Los registros están en **un solo dispositivo**. Si más de un celular registra sellos, cada uno tendrá su lista; se unen con los respaldos.
 - La tarjeta del cliente se actualiza con cada enlace nuevo, no sola.
-- La tarjeta lleva un código de verificación: si alguien cambia el enlace, aparece como no válida. La fuente oficial de sellos siempre es la app de mostrador.
+- La tarjeta lleva un código que detecta enlaces dañados o cambiados a la ligera, pero no es un candado: la clave está en `config.js`, que es público, y alguien con conocimientos podría imitarlo. **Antes de dar un premio, revisa siempre los sellos en la app de mostrador.** La fuente oficial de sellos siempre es la app de mostrador.
 - El QR y las tipografías necesitan internet la primera vez; después quedan guardados.
 
 ## Siguiente paso posible

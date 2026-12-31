@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mi tarjeta LOAMÉ</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Tu tarjeta de sellos de LOAMÉ Buena Vibra Café.">
+<meta property="og:title" content="Mi tarjeta LOAMÉ">
+<meta property="og:description" content="Mira tus sellos y cuánto te falta para tu premio.">
 <meta name="theme-color" content="#F4E1CC">
 <link rel="manifest" href="manifest-tarjeta.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -73,7 +77,8 @@ body{background:var(--cream);color:var(--cocoa);font-family:"Atkinson Hyperlegib
   <div class="info">
     <div class="box"><h2>Muéstrala en caja</h2><p>En cada visita te enviamos tu tarjeta actualizada por WhatsApp. Este celular guarda la más reciente.</p></div>
     <div class="box" id="boxInstalar"><h2>Tenla a la mano</h2><p id="tInstalar">En iPhone: Compartir › Agregar a pantalla de inicio. En Android: menú ⋮ › Agregar a pantalla principal.</p><button class="btn ghost" id="btnInstalar" type="button" hidden>Agregar a mi celular</button></div>
-    <div class="box"><h2>Próximo en LOAMÉ</h2><p id="evento"></p></div>
+    <div class="box"><h2 id="hEvento">Próximo en LOAMÉ</h2><p id="evento"></p></div>
+    <a class="btn ghost" href="menu.html">Ver el menú</a>
     <a class="btn" id="wa" href="#" target="_blank" rel="noopener">Escribir a LOAMÉ por WhatsApp</a>
   </div>
 </div>
@@ -101,14 +106,14 @@ function cargar(){
     if(!d){if(guardada&&L.leeToken(guardada.token)){pinta(L.leeToken(guardada.token));return}
       vacia('Este enlace de tarjeta no es válido','Pide tu tarjeta actualizada en caja.');return}
     const g=guardada&&L.leeToken(guardada.token);
-    const masNueva=!g||(d.f||'')>(g.f||'')||((d.f||'')===(g.f||'')&&((d.c||0)>(g.c||0)||((d.c||0)===(g.c||0)&&(d.s||0)>=(g.s||0))));
+    const masNueva=!g||L.masReciente(d,g);
     if(masNueva){try{localStorage.setItem(K,JSON.stringify({token:h.slice(1),guardada:new Date().toISOString()}))}catch(e){}pinta(d)}
     else pinta(g);
     return}
   if(guardada){const g=L.leeToken(guardada.token);if(g){pinta(g);return}}
   vacia();
 }
-$('evento').textContent=L.proximoEvento+'. Guarda nuestro número para recibir promociones y eventos.';
+const ev=L.evento();if(!ev)$('hEvento').textContent='Entérate primero';$('evento').textContent=(ev?ev+'. ':'')+'Guarda nuestro número para recibir promociones y eventos.';
 $('wa').href='https://wa.me/'+L.lada+L.whatsapp+'?text='+encodeURIComponent('Hola LOAMÉ');
 window.addEventListener('hashchange',cargar);cargar();
 let evt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();evt=e;$('btnInstalar').hidden=false});
